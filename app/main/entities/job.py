@@ -1,0 +1,146 @@
+from typing import Optional
+from main.dto import NodeMetadataDto
+from main.models import Job, Node
+from main.dto import JobSpecDto, JobStatusUpdateDto
+from django.utils import timezone
+from main.helpers import JobNodeFitChecker
+from django.db import transaction
+
+
+class JobEntity:
+    @classmethod
+    def add(cls, name: str, spec: JobSpecDto):
+        job = Job(
+            name=name,
+            spec=spec.dict(),
+            status=Job.STATUS_SCHEDULED,
+            created_at=timezone.now(),
+        )
+
+        job.save()
+        cls._on_job_add(job)
+
+        return job
+
+    @classmethod
+    def _on_job_add(cls, job: Job):
+        cls.assign_node(job)
+
+    @classmethod
+    def assign_nodes(cls):
+        with transaction.atomic():
+            jobs = Job.objects.filter(
+                node=None,
+                status__in=[
+                    Job.STATUS_SCHEDULED,
+                    Job.STATUS_STUCK,
+                ]
+            )
+
+            for job in jobs:
+                cls.assign_node(job)
+
+    @classmethod
+    def _is_node_fits_spec(
+        cls,
+        spec: JobSpecDto,
+        metadata: NodeMetadataDto
+    ) -> bool:
+        return JobNodeFitChecker(spec, metadata).check()
+
+    @classmethod
+    def _is_node_complies_requests_spec(cls, node: Node, spec: JobSpecDto):
+        req_mem = spec.requests.get('memory', 0)
+        req_cpu = spec.requests.get('cpu', 0)
+
+        if req_mem == 0 and req_cpu == 0:
+            return True
+
+        from .node import NodeEntity
+        metadata = NodeMetadataDto(**node.metadata)
+        node_mem = metadata.annotations.get('memory_total_mb', 0)
+        node_cpu = metadata.annotations.get('cpu_count', 0)
+
+        assigned_jobs = NodeEntity.get_assigned_jobs(node)
+        for job in assigned_jobs:
+            job_spec = JobSpecDto(**job.spec)
+            node_mem -= job_spec.requests.get('memory', 0)
+            node_cpu -= job_spec.requests.get('cpu', 0)
+
+        return node_mem > req_mem and node_cpu >= req_cpu
+
+    @classmethod
+    def find_node(cls, job: Job) -> Optional[Node]:
+        nodes = Node.objects.all()
+        for node in nodes:
+            metadata = NodeMetadataDto(**node.metadata)
+            spec = JobSpecDto(**job.spec)
+            if cls._is_node_fits_spec(spec, metadata) and \
+                    cls._is_node_complies_requests_spec(node, spec):
+                return node
+
+        return None
+
+    @classmethod
+    def _set_job_stuck(cls, job: Job):
+        job.status = Job.STATUS_STUCK
+        job.save()
+
+    @classmethod
+    def _set_job_node(cls, job: Job, node: Node):
+        job.node = node
+        job.status = Job.STATUS_SCHEDULED
+        job.save()
+
+    @classmethod
+    def get_queryset(cls):
+        return Job.objects.all()
+
+    @classmethod
+    def find_by_uuid(cls, uuid: str):
+        return Job.objects.get(uuid=uuid)
+
+    @classmethod
+    def assign_node(cls, job: Job):
+        node = cls.find_node(job)
+        if node is None:
+            return cls._set_job_stuck(job)
+
+        return cls._set_job_node(job, node)
+
+    @classmethod
+    def process_status_update(cls, node: Node, status_update: JobStatusUpdateDto):
+        job = Job.objects.get(
+            node=node,
+            uuid=status_update.uuid,
+            status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING],
+        )
+
+        # STATUS_SCHEDULED => STATUS_RUNNING
+        if job.status == Job.STATUS_SCHEDULED and \
+                status_update.status == Job.STATUS_RUNNING:
+            job.started_at = timezone.now()
+            job.status = Job.STATUS_RUNNING
+
+        # STATUS_RUNNING => STATUS_DONE
+        elif job.status == Job.STATUS_RUNNING and \
+                status_update.status == Job.STATUS_DONE:
+            job.finished_at = timezone.now()
+
+            if status_update.exit_code == 0:
+                job.status = Job.STATUS_DONE
+            else:
+                job.status = Job.STATUS_FAILED
+
+        # STATUS_SCHEDULED|STATUS_RUNNING => STATUS_WORKER_FAILED
+        elif status_update.status == Job.STATUS_WORKER_FAILED:
+            job.status = Job.STATUS_WORKER_FAILED
+
+        if status_update.log is not None:
+            job.log = status_update.log
+
+        if status_update.exit_code is not None:
+            job.exit_code = status_update.exit_code
+
+        job.save()
+        return job

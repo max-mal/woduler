@@ -1,0 +1,254 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Woduler</title>
+    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/css/bootstrap.min.css" rel="stylesheet" integrity="sha384-rbsA2VBKQhggwzxH7pPCaAqO46MgnOM80zW1RWuH61DGLwZJEdK2Kadq2F9CUG65" crossorigin="anonymous">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <nav class="navbar navbar-expand-lg navbar-dark bg-dark">
+      <div class="container">
+        <a class="navbar-brand" href="#">Woduler</a>
+        <button class="navbar-toggler" type="button" data-bs-toggle="collapse" data-bs-target="#navbarSupportedContent" aria-controls="navbarSupportedContent" aria-expanded="false" aria-label="Toggle navigation">
+          <span class="navbar-toggler-icon"></span>
+        </button>
+        <div class="collapse navbar-collapse" id="navbarSupportedContent">
+          <ul class="navbar-nav me-auto mb-2 mb-lg-0">
+            <li class="nav-item">
+              <a class="nav-link active" aria-current="page" href="#">Home</a>
+            </li>
+            <li class="nav-item">
+              <a class="nav-link" href="#">Link</a>
+            </li>
+          </ul>
+        </div>
+      </div>
+    </nav>
+
+    <div class="container my-5">
+    	{% verbatim %}
+     	<div id="app">
+     		<div class="card mb-3">
+				<div class="card-header">
+					Add Job
+				</div>
+				<div class="card-body">
+					<div class="mb-3">
+			            <label class="form-label">Name</label>
+			            <input type="text" class="form-control" v-model="form.name">
+			        </div>
+
+			        <div class="mb-3">
+			        	<label class="form-label">Command</label>
+			            <input type="text" class="form-control" v-model="form.spec.command">
+			        </div>
+
+			        <div class="mb-3">
+			        	<label class="form-label">Arguments &nbsp;</label>
+			            <div v-for="arg, index in form.spec.args" class="mb-2">
+			            	<div class="input-group mb-2">
+			            		<input type="text" class="form-control" v-model="form.spec.args[index]">
+			            		<button class="btn btn-danger" @click="form.spec.args.splice(index, 1)">Remove</button>
+			            	</div>
+			            </div>
+			            <button class="btn btn-secondary" @click="form.spec.args.push('arg')">Add argument</button>
+			        </div>
+
+			        <div class="mb-3">
+			        	<label class="form-label">Enviroment &nbsp;</label>
+			            <div v-for="key in Object.keys(form.spec.env)" class="mb-2">
+			            	<div class="input-group mb-2">
+			            		<span class="input-group-text">{{ key }}=</span>
+			            		<input type="text" class="form-control" v-model="form.spec.env[key]">
+			            		<button class="btn btn-danger" @click="delete form.spec.env[key]">Remove</button>
+			            	</div>
+			            </div>
+
+			            <div class="input-group mb-2">
+		            		<input type="text" class="form-control" v-model="form_env_name">
+		            		<button class="btn btn-secondary" @click="form.spec.env[form_env_name] = 'VALUE'">Add</button>
+		            	</div>
+			        </div>
+
+			        <div class="mb-3">
+			        	<label class="form-label">Files: &nbsp;</label>
+			            <div v-for="key in Object.keys(form.spec.files)" class="mb-2">
+			            	<div class="input-group mb-2">
+			            		<span class="input-group-text">{{ key }} ({{ form.spec.files[key].length }})</span>
+			            		<button class="btn btn-danger" @click="delete form.spec.files[key]">Remove</button>
+			            	</div>
+			            </div>
+			            <div class="mt-2">
+			            	<p>Add File</p>
+					        <nav>
+					          <div class="nav nav-tabs mb-3" role="tablist">
+					            <button class="nav-link active"
+					            	data-bs-toggle="tab"
+					            	data-bs-target="#add-file-select"
+					            	type="button"
+					            	role="tab"
+					            	aria-controls="add-file-select"
+					            	aria-selected="true"
+					            	tabindex="-1"
+					            >
+					            	Select
+					           	</button>
+
+					           	<button class="nav-link"
+					            	data-bs-toggle="tab"
+					            	data-bs-target="#add-file-text"
+					            	type="button"
+					            	role="tab"
+					            	aria-controls="add-file-text"
+					            	aria-selected="true"
+					            	tabindex="-1"
+					            >
+					            	Text
+					           	</button>
+					          </div>
+
+					        </nav>
+					        <div class="tab-content">
+					        	<div class="tab-pane fade active show"
+					          		id="add-file-select"
+					          		role="tabpanel"
+					          		aria-labelledby="nav-home-tab"
+					          	>
+						            <label class="form-label">Select File</label>
+					            	<input type="text" class="form-control mb-2" v-model="form_file_name">
+					            	<input type="file" class="form-control" v-on:change="onFileSelected">
+					          	</div>
+
+					          	<div class="tab-pane fade"
+					          		id="add-file-text"
+					          		role="tabpanel"
+					          		aria-labelledby="nav-home-tab"
+					          	>
+					            	<input type="text" class="form-control mb-2" v-model="form_file_name">
+					            	<textarea class="form-control mb-2" v-model="form_file_contents"></textarea>
+					            	<button class="btn btn-secondary" @click="onFileAddClicked">Add File</button>
+					          	</div>
+
+					        </div>
+					    </div>
+
+
+			        </div>
+
+			        <button type="button" class="btn btn-primary" @click="newJob">Create</button>
+				</div>
+
+            </div>
+     		<div class="card mb-3" v-for="job in jobs">
+				<div class="card-header">
+					{{ job.uuid }}
+					<span class="badge rounded-pill bg-warning" v-if="job.status === 0">Scheduled</span>
+					<span class="badge rounded-pill bg-primary" v-if="job.status === 1">Running</span>
+					<span class="badge rounded-pill bg-success" v-if="job.status === 2">Done</span>
+					<span class="badge rounded-pill bg-secondary" v-if="job.status === 3">Stuck</span>
+					<span class="badge rounded-pill bg-warning" v-if="job.status === 4">Canceling</span>
+					<span class="badge rounded-pill bg-warning" v-if="job.status === 5">Canceled</span>
+					<span class="badge rounded-pill bg-danger" v-if="job.status === 6">Worker Failure</span>
+					<span class="badge rounded-pill bg-danger" v-if="job.status === 7">Failed</span>
+				</div>
+				<div class="card-body">
+					<h5 class="card-title">{{ job.name }}</h5>
+					<p class="card-text" v-if="job.exit_code">
+						Finished at {{ job.finished_at }} with exit code "{{ job.exit_code }}"
+					</p>
+					<p class="card-text">
+						Command: {{ job.spec.command }} {{ job.spec.args.join(' ') }}
+					</p>
+					<pre v-if="job.log">{{ job.log }}</pre>
+				</div>
+            </div>
+     	</div>
+     	{% endverbatim %}
+    </div>
+
+    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.2.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-kenU1KFdBIe4zVF0s0G1M5b4hcpxyD9F7jL+jjXkk+Q2h455rYXK/7HAuoJl+0I4" crossorigin="anonymous"></script>
+    <script src="https://unpkg.com/vue@next"></script>
+
+    <script type="text/javascript">
+    	const App = {
+		 	data() {
+		    	return {
+		    		form_env_name: 'NAME',
+		    		form_file_name: 'filename.txt',
+		    		form_file_contents: '',
+		    		form: {
+					  "name": "new-command",
+					  "spec": {
+					    "type": "node",
+					    "requirements": {},
+					    "command": "command",
+					    "args": ['arg1'],
+					    "env": {},
+					    "files": {},
+					    "requests": {
+					      "memory": 0,
+					      "cpu": 0
+					    },
+					    "workdir": null
+					  },
+					},
+		     		jobs: []
+		    	}
+		  	},
+			mounted() {
+				this.fetchJobs()
+				setInterval(() => this.fetchJobs(), 2000)
+			},
+			methods: {
+				async fetchJobs() {
+					let response = await fetch('/api/jobs')
+					let data = await response.json()
+					this.jobs = data
+				},
+				getCookie(name) {
+				  const value = `; ${document.cookie}`;
+				  const parts = value.split(`; ${name}=`);
+				  if (parts.length === 2) return parts.pop().split(';').shift();
+				},
+				async newJob() {
+					let response = await fetch('/api/jobs', {
+						method: 'POST',
+						headers: {
+							"Content-Type": "application/json",
+							"X-CSRFToken": this.getCookie('csrftoken')
+						},
+						body: JSON.stringify(this.form),
+					})
+					let data = await response.json()
+					console.log(data)
+					this.fetchJobs()
+				},
+				fileToBase64(file) {
+					return new Promise((resolve, reject) => {
+					    const reader = new FileReader();
+					    reader.readAsDataURL(file);
+					    reader.onload = () => resolve(reader.result);
+					    reader.onerror = reject;
+					});
+				},
+				async onFileSelected(event) {
+					this.form.spec.files[this.form_file_name] = (await this.fileToBase64(
+						event.target.files[0]
+					)).split(';base64,')[1]
+					console.log(this.form.spec.files)
+				},
+				onFileAddClicked(event) {
+					this.form.spec.files[this.form_file_name] = btoa(this.form_file_contents)
+					console.log(this.form.spec.files)
+				}
+			}
+		}
+
+		Vue.createApp(App).mount('#app')
+
+    </script>
+
+  </body>
+</html>
