@@ -16,7 +16,7 @@ class Runner:
         self.running_jobs = OrderedDict()
         self.pending_jobs = OrderedDict()
 
-        url = os.environ.get('WORKER_MANAGER_URL', 'http://127.0.0.1:8000/api')
+        url = os.environ.get('WORKER_MANAGER_URL', 'http://127.0.0.1:9000/api')
 
         self.manager_service = ManagerService(url=url)
         self.shell_executor = ShellExecutor(self)

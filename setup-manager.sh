@@ -1,12 +1,6 @@
 #!/bin/bash
 
-python3 -m venv .venv
-source .venv/bin/activate
-
-pip3 install -r requirements.txt
-
-cd app
-python3 manage.py migrate
+source _setup_base.sh
 
 NODE_REGISTER_TOKEN=$(openssl rand -hex 20)
 JOBS_API_TOKEN=$(openssl rand -hex 20)
