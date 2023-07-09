@@ -57,29 +57,35 @@ class JobEntity:
             return True
 
         from .node import NodeEntity
-        metadata = NodeMetadataDto(**node.metadata)
-        node_mem = metadata.annotations.get('memory_total_mb', 0)
-        node_cpu = metadata.annotations.get('cpu_count', 0)
-
-        assigned_jobs = NodeEntity.get_assigned_jobs(node)
-        for job in assigned_jobs:
-            job_spec = JobSpecDto(**job.spec)
-            node_mem -= job_spec.requests.get('memory', 0)
-            node_cpu -= job_spec.requests.get('cpu', 0)
+        node_cpu, node_mem = NodeEntity.get_node_resources(node)
 
         return node_mem > req_mem and node_cpu >= req_cpu
 
     @classmethod
     def find_node(cls, job: Job) -> Optional[Node]:
-        nodes = Node.objects.all()
+        nodes = Node.objects.filter(is_active=True)
         for node in nodes:
             metadata = NodeMetadataDto(**node.metadata)
             spec = JobSpecDto(**job.spec)
+            if not cls._is_node_available_concurrency(node):
+                continue
+
             if cls._is_node_fits_spec(spec, metadata) and \
                     cls._is_node_complies_requests_spec(node, spec):
                 return node
 
         return None
+
+    @classmethod
+    def _is_node_available_concurrency(cls, node: Node):
+        from .node import NodeEntity
+        metadata = NodeMetadataDto(**node.metadata)
+        node_concurrency = metadata.annotations.get('shell_concurrency', 1)
+
+        if NodeEntity.get_assigned_jobs(node).count() >= node_concurrency:
+            return False
+
+        return True
 
     @classmethod
     def _set_job_stuck(cls, job: Job):
@@ -91,6 +97,8 @@ class JobEntity:
         job.node = node
         job.status = Job.STATUS_SCHEDULED
         job.save()
+
+        cls._on_node_assigned(job)
 
     @classmethod
     def get_queryset(cls):
@@ -109,12 +117,29 @@ class JobEntity:
         return cls._set_job_node(job, node)
 
     @classmethod
+    def unassign_node(cls, job: Job):
+        job.node = None
+        job.save()
+
+    @classmethod
+    def _on_status_changed(cls, job: Job, old, new):
+        from .node import NodeEntity
+        NodeEntity._forget_node_resources_cached(job.node)
+
+    @classmethod
+    def _on_node_assigned(cls, job: Job):
+        from .node import NodeEntity
+        NodeEntity._forget_node_resources_cached(job.node)
+
+    @classmethod
     def process_status_update(cls, node: Node, status_update: JobStatusUpdateDto):
         job = Job.objects.get(
             node=node,
             uuid=status_update.uuid,
             status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING],
         )
+
+        old_status = job.status
 
         # STATUS_SCHEDULED => STATUS_RUNNING
         if job.status == Job.STATUS_SCHEDULED and \
@@ -143,4 +168,7 @@ class JobEntity:
             job.exit_code = status_update.exit_code
 
         job.save()
+        if old_status != job.status:
+            cls._on_status_changed(job, old_status, job.status)
+
         return job

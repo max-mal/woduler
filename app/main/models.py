@@ -8,6 +8,7 @@ class Node(models.Model):
     token = models.CharField(max_length=255)
     registered_at = models.DateTimeField(auto_created=True)
     last_seen_at = models.DateTimeField()
+    is_active = models.BooleanField(default=False, null=False)
 
 
 class Job(models.Model):

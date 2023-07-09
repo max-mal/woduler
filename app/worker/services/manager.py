@@ -3,6 +3,7 @@ from main.models import Job
 from typing import List
 import requests
 from worker.entities import WorkerEntity
+from app.settings import NODE_REGISTER_TOKEN
 
 
 class ManagerService:
@@ -13,6 +14,7 @@ class ManagerService:
     def register(self) -> str:
         response = requests.post(
             f'{self.url}/node/register',
+            params={'token': NODE_REGISTER_TOKEN},
             json={
                 'name': WorkerEntity.get_hostname(),
                 'metadata': WorkerEntity.get_metadata().dict(),

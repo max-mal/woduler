@@ -4,7 +4,6 @@ from typing import List, Optional
 import urllib.request
 import argparse
 import json
-import sys
 import os
 
 
@@ -17,6 +16,7 @@ def scheduleCommand(
     req_cpu=0,
 ):
     url = os.environ.get('MANAGER_URL', 'http://127.0.0.1:8000')
+    token = os.environ.get('JOBS_API_TOKEN', 'jobs-token')
     body = {
         'name': 'scheduled-command',
         'spec': {
@@ -44,7 +44,7 @@ def scheduleCommand(
                 b64encoded = base64.b64encode(f.read())
                 body['spec']['files'][name] = b64encoded.decode('ascii')
 
-    req = urllib.request.Request(f'{url}/api/jobs')
+    req = urllib.request.Request(f'{url}/api/jobs?token={token}')
     req.add_header('Content-Type', 'application/json; charset=utf-8')
 
     jsondata = json.dumps(body)
@@ -74,7 +74,6 @@ parser = argparse.ArgumentParser(
     description='Schedules Task'
 )
 
-parser.add_argument('executable')
 parser.add_argument('-w', '--wait', action='store_true')
 parser.add_argument('--request_mem', type=int, default=0)
 parser.add_argument('--request_cpu', type=int, default=0)
@@ -94,6 +93,7 @@ parser.add_argument(
     action='append',
     help='node selector'
 )
+parser.add_argument('executable')
 parser.add_argument(
     'args',
     metavar='ARG',
@@ -106,7 +106,7 @@ args = parser.parse_args()
 
 uuid = scheduleCommand(
     command=args.executable,
-    args=args.args,
+    args=list(map(lambda item: str(item).lstrip(), args.args)),
     files=args.file,
     req_mem=args.request_mem,
     req_cpu=args.request_cpu,

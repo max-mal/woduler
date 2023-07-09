@@ -205,7 +205,7 @@
 				async fetchJobs() {
 					let response = await fetch('/api/jobs')
 					let data = await response.json()
-					this.jobs = data
+					this.jobs = data.results
 				},
 				getCookie(name) {
 				  const value = `; ${document.cookie}`;

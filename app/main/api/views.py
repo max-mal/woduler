@@ -1,4 +1,3 @@
-from os import stat
 from rest_framework.views import APIView
 from rest_framework import viewsets
 from rest_framework import mixins
@@ -20,6 +19,7 @@ from main.dto import (
     JobStatusUpdateDto,
     JobSpecDto,
 )
+from app.settings import NODE_REGISTER_TOKEN, JOBS_API_TOKEN
 from django.db import transaction
 
 
@@ -38,7 +38,19 @@ def get_node_by_token(request):
 
 
 class NodeRegisterViewSet(APIView):
+    def _check_token(self, request):
+        token = str(request.GET.get('token', ''))
+        if not token or token != NODE_REGISTER_TOKEN:
+            return False
+
+        return True
+
     def post(self, request):
+        if not self._check_token(request):
+            return Response({
+                'error': 'Wrong Token or missing'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
         serializer = NodeRegisterSerializer(data=request.data)
         if serializer.is_valid():
             name = serializer.validated_data.pop('name')
@@ -128,7 +140,22 @@ class JobViewSet(viewsets.GenericViewSet,
     queryset = JobEntity.get_queryset().order_by('-pk')
     serializer_class = JobSerializer
 
+    def _check_token(self, request):
+        if request.user.is_authenticated:
+            return True
+
+        token = str(request.GET.get('token', ''))
+        if not token or token != JOBS_API_TOKEN:
+            return False
+
+        return True
+
     def post(self, request):
+        if not self._check_token(request):
+            return Response({
+                'error': 'Wrong Token or missing'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
         serializer = JobAddSerializer(data=request.data)
         if not serializer.is_valid():
             return Response(
@@ -142,6 +169,22 @@ class JobViewSet(viewsets.GenericViewSet,
         job = JobEntity.add(name, spec)
         response_serializer = JobSerializer(job)
         return Response(response_serializer.data)
+
+    def retrieve(self, request, *args, **kwargs):
+        if not self._check_token(request):
+            return Response({
+                'error': 'Wrong Token or missing'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        return super().retrieve(request, *args, **kwargs)
+
+    def list(self, request, *args, **kwargs):
+        if not self._check_token(request):
+            return Response({
+                'error': 'Wrong Token or missing'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        return super().list(request, *args, **kwargs)
 
     def get_object(self):
         uuid = self.kwargs['uuid']

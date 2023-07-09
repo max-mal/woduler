@@ -30,7 +30,10 @@ class WorkerEntity:
             'memory_total_mb': memory.total / 1024 / 1024,
             'memory_available_mb': memory.available / 1024 / 1024,
             'disk_free_mb': disk_usage.free / 1024 / 1024,
-            'disk_total_mb': disk_usage.total / 1024 / 1024
+            'disk_total_mb': disk_usage.total / 1024 / 1024,
+            'shell_concurrency': int(
+                os.environ.get('WORKER_SHELL_CONCURRENCY', "10")
+            )
         }
 
         for key in os.environ.keys():
