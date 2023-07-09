@@ -1,6 +1,7 @@
 #!/bin/bash
 
 source _setup_base.sh
+python3 manage.py migrate
 
 NODE_REGISTER_TOKEN=$(openssl rand -hex 20)
 JOBS_API_TOKEN=$(openssl rand -hex 20)
