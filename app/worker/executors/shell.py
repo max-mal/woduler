@@ -1,3 +1,4 @@
+from typing import Dict
 from main.dto.job_spec import JobSpecDto
 from main.models import Job
 from pathlib import Path
@@ -19,6 +20,7 @@ class ShellExecutor:
         self.manager = manager
         self.running = 0
         self.lock = threading.Lock()
+        self.jobs: Dict[str, subprocess.Popen] = {}
 
     def can_execute(self, job: Job):
         return self.running < self.JOB_CONCURRENCY
@@ -72,6 +74,7 @@ class ShellExecutor:
                 env=self.get_env_vars(spec),
                 cwd=workdir,
             )
+            self.jobs[job.uuid] = process
             self.report_started(job)
 
             process.wait()
@@ -83,10 +86,22 @@ class ShellExecutor:
             self.delete_workdir(workdir, spec)
 
         except Exception as e:
-            print(e)
+            print('Exception:', e)
             self.report_failed(job, str(e))
+        finally:
+            if self.jobs.get(job.uuid):
+                del self.jobs[job.uuid]
+
         with self.lock:
             self.running -= 1
+
+    def cancel_job(self, job: Job):
+        if not self.jobs.get(job.uuid):
+            return
+
+        print('SHELL KILL', job.uuid)
+        self.jobs[job.uuid].kill()
+        print('SHELL KILLED', job.uuid)
 
     def report_finished(self, job: Job, log: str, exit_code: int):
         print('FINISHED', job.uuid, exit_code)

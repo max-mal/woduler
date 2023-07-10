@@ -186,6 +186,19 @@ class JobViewSet(viewsets.GenericViewSet,
 
         return super().list(request, *args, **kwargs)
 
+    def cancel(self, request, *args, **kwargs):
+        if not self._check_token(request):
+            return Response({
+                'error': 'Wrong Token or missing'
+            }, status=status.HTTP_401_UNAUTHORIZED)
+
+        job = self.get_object()
+        JobEntity.cancel(job)
+
+        return Response({
+            'message': 'Job canceled'
+        })
+
     def get_object(self):
         uuid = self.kwargs['uuid']
         try:

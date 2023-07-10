@@ -23,6 +23,15 @@ class JobEntity:
         return job
 
     @classmethod
+    def cancel(cls, job: Job):
+        if job.status == Job.STATUS_RUNNING:
+            job.status = Job.STATUS_CANCEL_REQUESTED
+        else:
+            job.status = Job.STATUS_CANCELED
+
+        job.save()
+
+    @classmethod
     def _on_job_add(cls, job: Job):
         cls.assign_node(job)
 
@@ -136,10 +145,12 @@ class JobEntity:
         job = Job.objects.get(
             node=node,
             uuid=status_update.uuid,
-            status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING],
+            status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING, Job.STATUS_CANCEL_REQUESTED],
         )
 
         old_status = job.status
+
+        print('STATUS UPDATE', old_status, ' => ', status_update.status)
 
         # STATUS_SCHEDULED => STATUS_RUNNING
         if job.status == Job.STATUS_SCHEDULED and \
@@ -156,6 +167,12 @@ class JobEntity:
                 job.status = Job.STATUS_DONE
             else:
                 job.status = Job.STATUS_FAILED
+
+        # STATUS_CANCEL_REQUESTED => STATUS_DONE
+        elif status_update.status == Job.STATUS_DONE and \
+                job.status == Job.STATUS_CANCEL_REQUESTED:
+            job.status = Job.STATUS_CANCELED
+            job.finished_at = timezone.now()
 
         # STATUS_SCHEDULED|STATUS_RUNNING => STATUS_WORKER_FAILED
         elif status_update.status == Job.STATUS_WORKER_FAILED:

@@ -51,15 +51,21 @@ class Runner:
 
     def add_job(self, job):
         if self.running_jobs.get(job.uuid):
+            if job.status == Job.STATUS_CANCEL_REQUESTED:
+                print('CANCEL_REQ', job.uuid)
+                self.get_executor(job).cancel_job(job)
             return
 
-        if job.status != Job.STATUS_SCHEDULED and not \
+        # Mark running job as failed
+        # if job.status == running, but runner is not running it
+        if job.status == Job.STATUS_RUNNING and not \
                 self.running_jobs.get(job.uuid):
             self.set_job_failed(job)
             return
 
-        self.pending_jobs[job.uuid] = job
-        print('NEW JOB', job.uuid)
+        if job.status == Job.STATUS_SCHEDULED:
+            self.pending_jobs[job.uuid] = job
+            print('NEW JOB', job.uuid)
 
     def process_pending_jobs(self):
         started_uuids = []

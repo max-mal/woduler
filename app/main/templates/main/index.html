@@ -152,9 +152,13 @@
 					<span class="badge rounded-pill bg-warning" v-if="job.status === 5">Canceled</span>
 					<span class="badge rounded-pill bg-danger" v-if="job.status === 6">Worker Failure</span>
 					<span class="badge rounded-pill bg-danger" v-if="job.status === 7">Failed</span>
+					<span v-if="job.node"><br>on <i>{{ job.node.name }}</i></span>
 				</div>
 				<div class="card-body">
 					<h5 class="card-title">{{ job.name }}</h5>
+					<button @click="cancelJob(job.uuid)"
+						class="btn btn-danger"
+						v-if="[0, 1, 3].includes(job.status)">Cancel</button>
 					<p class="card-text" v-if="job.exit_code">
 						Finished at {{ job.finished_at }} with exit code "{{ job.exit_code }}"
 					</p>
@@ -220,6 +224,18 @@
 							"X-CSRFToken": this.getCookie('csrftoken')
 						},
 						body: JSON.stringify(this.form),
+					})
+					let data = await response.json()
+					console.log(data)
+					this.fetchJobs()
+				},
+				async cancelJob(uuid) {
+					let response = await fetch(`/api/jobs/${uuid}/cancel`, {
+						method: 'POST',
+						headers: {
+							"Content-Type": "application/json",
+							"X-CSRFToken": this.getCookie('csrftoken')
+						},
 					})
 					let data = await response.json()
 					console.log(data)

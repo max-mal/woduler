@@ -83,7 +83,7 @@ class NodeEntity:
     @classmethod
     def get_assigned_jobs(cls, node: Node):
         return Job.objects.filter(
-            node=node, status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING]
+            node=node, status__in=[Job.STATUS_SCHEDULED, Job.STATUS_RUNNING, Job.STATUS_CANCEL_REQUESTED]
         )
 
     @classmethod

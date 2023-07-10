@@ -18,6 +18,8 @@ class NodeSerializer(serializers.ModelSerializer):
 
 
 class JobSerializer(serializers.ModelSerializer):
+    node = NodeSerializer(read_only=True)
+
     class Meta:
         model = Job
         fields = [
