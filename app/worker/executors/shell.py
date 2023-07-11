@@ -1,4 +1,5 @@
-from typing import Dict
+from io import TextIOWrapper
+from typing import Dict, Optional
 from main.dto.job_spec import JobSpecDto
 from main.models import Job
 from pathlib import Path
@@ -7,6 +8,7 @@ import threading
 import os
 import shutil
 import base64
+import time
 
 
 class ShellExecutor:
@@ -14,6 +16,7 @@ class ShellExecutor:
         self.JOB_CONCURRENCY = int(
             os.environ.get('WORKER_SHELL_CONCURRENCY', "10")
         )
+        self.SEND_LOG_EVERY_S = 5
         self.run_dir = os.environ.get(
             'WORKER_SHELL_RUNDIR', '/tmp/woduler__shell'
         )
@@ -59,6 +62,9 @@ class ShellExecutor:
                 f.write(base64.b64decode(spec.files[file_path]))
 
     def run_job(self, job: Job):
+        log_filename = ''
+        log_file: Optional[TextIOWrapper] = None
+
         try:
             spec = JobSpecDto(**job.spec)
             sargs = [spec.command] + spec.args
@@ -67,19 +73,51 @@ class ShellExecutor:
             self.create_dir(workdir)
             self.place_files(workdir, spec)
 
+            log_filename = f'logs/{job.uuid}.log'
+            log_file = open(log_filename, mode='w')
+
             process = subprocess.Popen(
                 args=sargs,
                 stderr=subprocess.STDOUT,
-                stdout=subprocess.PIPE,
+                # stdout=subprocess.PIPE,
+                stdout=log_file,
                 env=self.get_env_vars(spec),
                 cwd=workdir,
             )
+
             self.jobs[job.uuid] = process
             self.report_started(job)
 
-            process.wait()
+            process_output = ''
+            lastsend = time.time()
 
-            log = process.stdout.read().decode()
+            while True:
+                if process.poll() is not None:
+                    break
+
+                # Process still running
+                time.sleep(0.1)
+
+                if time.time() - lastsend > self.SEND_LOG_EVERY_S:
+                    with open(log_filename, mode='r') as f:
+                        output = f.read()
+
+                    if output == process_output:
+                        continue
+
+                    process_output = output
+
+                    try:
+                        self.report_running(job, process_output)
+                    except Exception as e:
+                        print('Failed to report log', e)
+
+                    lastsend = time.time()
+
+            process.poll()
+
+            # log = process.stdout.read().decode()
+            log = process_output
             exitcode = process.returncode
 
             self.report_finished(job, log, exitcode)
@@ -91,6 +129,12 @@ class ShellExecutor:
         finally:
             if self.jobs.get(job.uuid):
                 del self.jobs[job.uuid]
+
+            if log_file is not None:
+                log_file.close()
+
+            if log_filename:
+                Path(log_filename).unlink(missing_ok=True)
 
         with self.lock:
             self.running -= 1
@@ -117,7 +161,7 @@ class ShellExecutor:
         print('RUNNING', job.uuid)
 
         self.manager.on_job_event(
-            event=self.manager.WORKER_JOB_FINISHED,
+            event=self.manager.WORKER_JOB_RUNNING,
             job=job,
             log=log,
         )
