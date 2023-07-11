@@ -116,11 +116,12 @@ class ShellExecutor:
 
             process.poll()
 
-            # log = process.stdout.read().decode()
-            log = process_output
+            with open(log_filename, mode='r') as f:
+                process_output = f.read()
+
             exitcode = process.returncode
 
-            self.report_finished(job, log, exitcode)
+            self.report_finished(job, process_output, exitcode)
             self.delete_workdir(workdir, spec)
 
         except Exception as e:
