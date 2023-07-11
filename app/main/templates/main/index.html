@@ -167,7 +167,10 @@
 					</p>
 					<pre v-if="job.log">{{ job.log }}</pre>
 				</div>
-            </div>
+				<div class="card-footer">
+					<button class="btn btn-link" @click="loadJobToForm(job)">to form</button>
+				</div>
+       	</div>
      	</div>
      	{% endverbatim %}
     </div>
@@ -258,6 +261,11 @@
 				onFileAddClicked(event) {
 					this.form.spec.files[this.form_file_name] = btoa(this.form_file_contents)
 					console.log(this.form.spec.files)
+				},
+				loadJobToForm(job) {
+					this.form.name = job.name
+					this.form.spec = Object.assign({}, job.spec)
+					window.scrollTo(0, 0)
 				}
 			}
 		}
