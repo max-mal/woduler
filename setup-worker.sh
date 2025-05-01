@@ -15,5 +15,5 @@ then
 
 fi
 
-cp ../worker.supervisor.conf /etc/supervisor/conf.d/
+cp ../worker.supervisor.conf /etc/supervisor/conf.d/woduler.worker.conf
 supervisorctl update

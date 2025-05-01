@@ -1,0 +1,24 @@
+<!DOCTYPE html>
+<html>
+<head>
+	<meta charset="utf-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title>Downloader</title>
+</head>
+<body>
+	<p>
+		Creates tasks to download Youtube videos to /shared_folder/youtube_downloads
+	</p>
+
+	<form method="POST" action="yt_downloader.php">
+		<label>URL: </label>
+		<input type="text" name="url" placeholder="Enter URL" value="https://www.youtube.com/watch?v=yTl4YaS8bg4">
+
+		<input type="text" name="format" value="bestvideo[height<=720]+bestaudio/best[height<=720]">
+
+		<br>
+		<br>
+		<button type="submit">Download!</button>
+	</form>
+</body>
+</html>
