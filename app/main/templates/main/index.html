@@ -95,6 +95,18 @@
 			            </div>
 			        </div>
 
+			        <div class="row">
+				        <div class="mb-3 col">
+				        	<label class="form-label">Max Attempts</label>
+				            <input type="number" class="form-control" v-model="form.max_attempts" min="1">
+				        </div>
+
+				        <div class="mb-3 col">
+				        	<label class="form-label">Retry Wait (seconds)</label>
+				            <input type="number" class="form-control" v-model="form.retry_wait_seconds" min="0">
+				        </div>
+			        </div>
+
 
 			        <div class="mb-3">
 			        	<label class="form-label">Files: &nbsp;</label>
@@ -186,6 +198,9 @@
 					<p class="card-text" v-if="job.exit_code">
 						Finished at {{ job.finished_at }} with exit code "{{ job.exit_code }}"
 					</p>
+					<p class="card-text" v-if="job.attempt > 1">
+						Attempt: {{ job.attempt }} / {{ job.max_attempts }}
+					</p>
 					<p class="card-text">
 						Command: {{ job.spec.command }} {{ job.spec.args.join(' ') }}
 					</p>
@@ -217,22 +232,25 @@
 		    		form_file_name: 'filename.txt',
 		    		form_file_contents: '',
 		    		form: {
-					  "name": "new-command",
-					  "spec": {
-					    "type": "node",
-					    "requirements": {},
-					    "command": "command",
-					    "args": ['arg1'],
-					    "env": {},
-					    "files": {},
-					    "requests": {
-					      "memory": 0,
-					      "cpu": 0
-					    },
-					    "workdir": null
-					  },
-					},
-		     		jobs: []
+						  "name": "new-command",
+						  "spec": {
+						    "type": "node",
+						    "requirements": {},
+						    "command": "command",
+						    "args": ['arg1'],
+						    "env": {},
+						    "files": {},
+						    "requests": {
+						      "memory": 0,
+						      "cpu": 0
+						    },
+						    "workdir": null
+						  },
+						  "max_attempts": 1,
+						  "retry_wait_seconds": 0,
+						},
+		     		jobs: [],
+		     		jobs_loading: false,
 		    	}
 		  	},
 			mounted() {
@@ -241,9 +259,18 @@
 			},
 			methods: {
 				async fetchJobs() {
-					let response = await fetch('/api/jobs')
-					let data = await response.json()
-					this.jobs = data.results
+					if (this.jobs_loading) {
+						return;
+					}
+
+					this.jobs_loading = true;
+					try {
+						let response = await fetch('/api/jobs')
+						let data = await response.json()
+						this.jobs = data.results
+					} finally {
+						this.jobs_loading = false
+					}
 				},
 				getCookie(name) {
 				  const value = `; ${document.cookie}`;
@@ -296,6 +323,8 @@
 				loadJobToForm(job) {
 					this.form.name = job.name
 					this.form.spec = Object.assign({}, job.spec)
+					this.form.max_attempts = job.max_attempts || 1
+					this.form.retry_wait_seconds = job.retry_wait_seconds || 0
 					window.scrollTo(0, 0)
 				}
 			}

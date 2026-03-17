@@ -50,3 +50,7 @@ class Job(models.Model):
     created_at = models.DateTimeField(auto_created=True)
     started_at = models.DateTimeField(null=True, blank=True)
     finished_at = models.DateTimeField(null=True, blank=True)
+    attempt = models.PositiveSmallIntegerField(default=0)
+    max_attempts = models.PositiveSmallIntegerField(default=1)
+    retry_wait_seconds = models.PositiveSmallIntegerField(default=0)
+    scheduled_at = models.DateTimeField(null=True, blank=True)

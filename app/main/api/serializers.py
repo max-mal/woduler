@@ -32,12 +32,18 @@ class JobSerializer(serializers.ModelSerializer):
             'log',
             'created_at',
             'finished_at',
+            'attempt',
+            'max_attempts',
+            'retry_wait_seconds',
+            'scheduled_at',
         ]
 
 
 class JobAddSerializer(serializers.Serializer):
     name = serializers.CharField(max_length=255)
     spec = serializers.DictField()
+    max_attempts = serializers.IntegerField(min_value=1, default=1)
+    retry_wait_seconds = serializers.IntegerField(min_value=0, default=0)
 
 
 class JobStatusUpdateSerializer(serializers.Serializer):

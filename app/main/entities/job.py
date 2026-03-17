@@ -4,17 +4,21 @@ from main.models import Job, Node
 from main.dto import JobSpecDto, JobStatusUpdateDto
 from django.utils import timezone
 from main.helpers import JobNodeFitChecker
-from django.db import transaction
+from django.db import transaction, models
 
 
 class JobEntity:
     @classmethod
-    def add(cls, name: str, spec: JobSpecDto):
+    def add(cls, name: str, spec: JobSpecDto, max_attempts: int = 1, retry_wait_seconds: int = 0):
         job = Job(
             name=name,
             spec=spec.dict(),
             status=Job.STATUS_SCHEDULED,
             created_at=timezone.now(),
+            scheduled_at=timezone.now(),
+            attempt=1,
+            max_attempts=max_attempts,
+            retry_wait_seconds=retry_wait_seconds,
         )
 
         job.save()
@@ -38,12 +42,15 @@ class JobEntity:
     @classmethod
     def assign_nodes(cls):
         with transaction.atomic():
+            now = timezone.now()
             jobs = Job.objects.filter(
                 node=None,
                 status__in=[
                     Job.STATUS_SCHEDULED,
                     Job.STATUS_STUCK,
                 ]
+            ).filter(
+                models.Q(scheduled_at__isnull=True) | models.Q(scheduled_at__lte=now)
             )
 
             for job in jobs:
@@ -141,6 +148,27 @@ class JobEntity:
         NodeEntity._forget_node_resources_cached(job.node)
 
     @classmethod
+    def _handle_retry(cls, job: Job):
+        if job.attempt >= job.max_attempts:
+            return
+
+        job.attempt += 1
+        job.status = Job.STATUS_SCHEDULED
+        job.started_at = None
+        job.finished_at = None
+        job.exit_code = None
+        job.log = None
+        job.node = None
+        
+        if job.retry_wait_seconds > 0:
+            from datetime import timedelta
+            job.scheduled_at = timezone.now() + timedelta(seconds=job.retry_wait_seconds)
+        else:
+            job.scheduled_at = timezone.now()
+        
+        job.save()
+
+    @classmethod
     def process_status_update(cls, node: Node, status_update: JobStatusUpdateDto):
         job = Job.objects.get(
             node=node,
@@ -185,7 +213,11 @@ class JobEntity:
             job.exit_code = status_update.exit_code
 
         job.save()
+        
         if old_status != job.status:
             cls._on_status_changed(job, old_status, job.status)
+            
+        if job.status in [Job.STATUS_FAILED, Job.STATUS_WORKER_FAILED]:
+            cls._handle_retry(job)
 
         return job

@@ -129,7 +129,7 @@ class JobViewSet(viewsets.GenericViewSet,
                  mixins.ListModelMixin,
                  mixins.RetrieveModelMixin):
 
-    queryset = JobEntity.get_queryset().order_by('-pk')
+    queryset = JobEntity.get_queryset().order_by('-pk')[:5]
     serializer_class = JobSerializer
     permission_classes = [CanAccessJobsApi]
 
@@ -143,8 +143,10 @@ class JobViewSet(viewsets.GenericViewSet,
 
         name = serializer.validated_data.pop('name')
         spec = JobSpecDto(**serializer.validated_data.pop('spec'))
+        max_attempts = serializer.validated_data.pop('max_attempts')
+        retry_wait_seconds = serializer.validated_data.pop('retry_wait_seconds')
 
-        job = JobEntity.add(name, spec)
+        job = JobEntity.add(name, spec, max_attempts, retry_wait_seconds)
         response_serializer = JobSerializer(job)
         return Response(response_serializer.data)
 
